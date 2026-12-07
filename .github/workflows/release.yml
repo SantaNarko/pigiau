@@ -1,0 +1,171 @@
+# Builds every download of Pigiau and puts it on the GitHub release:
+# Android .apk, iPhone .ipa, Windows .exe (installer + portable), Mac .dmg and a single .html file.
+# Run it from Actions → "Build release files" → Run workflow.
+name: Build release files
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: v1.0.0
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag }}
+  APP_NAME: "Pigiau"
+  APP_ID: com.santanarko.pigiau
+  APP_FILE: "Pigiau"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create or update the release, attach the .html
+        run: |
+          V="${TAG#v}"
+          cat > notes.md <<NOTES
+          **Pigiau** finds the cheapest grocery store in Lithuania for your shopping list. The app is in English, or in Lithuanian if your device language is Lithuanian.
+
+          | Device | File |
+          |---|---|
+          | Windows 10 / 11 (installer) | \`Pigiau-Setup-$V.exe\` |
+          | Windows (portable, no install) | \`Pigiau-$V-portable.exe\` |
+          | Mac with Apple chip (M1–M4) | \`Pigiau-$V-mac-arm64.dmg\` |
+          | Mac with Intel chip | \`Pigiau-$V-mac-x64.dmg\` |
+          | Android | \`Pigiau.apk\` (allow "Install unknown apps") |
+          | iPhone | \`Pigiau.ipa\` (sideload with AltStore or Sideloadly) |
+          | Any browser | \`Pigiau.html\` |
+
+          Windows SmartScreen: **More info → Run anyway**. Mac, first launch: right-click the app → **Open**.
+          NOTES
+          gh release view "$TAG" >/dev/null 2>&1 \
+            && gh release edit "$TAG" --title "Pigiau $V" --notes-file notes.md \
+            || gh release create "$TAG" --title "Pigiau $V" --notes-file notes.md
+          cp index.html Pigiau.html
+          gh release upload "$TAG" Pigiau.html --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  desktop:
+    needs: release
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Make the desktop app
+        shell: bash
+        run: |
+          V="${TAG#v}"
+          mkdir -p _desk/web
+          cp index.html _desk/web/
+          cp assets/icon.png _desk/icon.png
+          cd _desk
+          cat > main.js <<'JS'
+          const { app, BrowserWindow, shell } = require('electron');
+          const path = require('path');
+          app.whenReady().then(() => {
+            const w = new BrowserWindow({ width: 1100, height: 820, backgroundColor: '#0c1012', autoHideMenuBar: true, title: 'Pigiau', icon: path.join(__dirname, 'icon.png') });
+            w.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+            w.loadFile(path.join(__dirname, 'web', 'index.html'));
+          });
+          app.on('window-all-closed', () => app.quit());
+          JS
+          node -e '
+            const v=process.argv[1];
+            require("fs").writeFileSync("package.json", JSON.stringify({
+              name: "pigiau", productName: "Pigiau", version: v, main: "main.js",
+              author: "Vakaris Jonas Jankauskas", description: "Pigiau — grocery price comparison",
+              build: {
+                appId: "com.santanarko.pigiau", productName: "Pigiau",
+                icon: "icon.png",
+                files: ["main.js", "web/**/*", "icon.png", "package.json"],
+                win: { target: [{ target: "nsis", arch: ["x64"] }, { target: "portable", arch: ["x64"] }] },
+                nsis: { oneClick: false, allowToChangeInstallationDirectory: true, artifactName: "Pigiau-Setup-${version}.exe" },
+                portable: { artifactName: "Pigiau-${version}-portable.exe" },
+                mac: { target: [{ target: "dmg", arch: ["x64", "arm64"] }], identity: "-", category: "public.app-category.lifestyle" },
+                dmg: { artifactName: "Pigiau-${version}-mac-${arch}.dmg" }
+              }
+            }, null, 2));' "$V"
+          npm install --save-dev --no-audit --no-fund electron@33 electron-builder@25
+          npx electron-builder --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Upload to release
+        shell: bash
+        run: |
+          files=$(ls _desk/dist/*.exe _desk/dist/*.dmg 2>/dev/null || true)
+          echo "$files"
+          gh release upload "$TAG" $files --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  android:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/app/www" && cp index.html "$RUNNER_TEMP/app/www/"
+          cd "$RUNNER_TEMP/app"
+          npm init -y > /dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "$APP_NAME" "$APP_ID" --web-dir www
+          npx cap add android
+          mkdir -p assets && cp "$GITHUB_WORKSPACE/assets/icon.png" assets/logo.png
+          npm i -D @capacitor/assets@3
+          npx capacitor-assets generate --android --iconBackgroundColor '#0c1012' --iconBackgroundColorDark '#0c1012' --splashBackgroundColor '#0c1012' --splashBackgroundColorDark '#0c1012'
+          sed -i "s/versionName \"1.0\"/versionName \"${TAG#v}\"/" android/app/build.gradle
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/$APP_FILE.apk"
+      - run: gh release upload "$TAG" "$APP_FILE.apk" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  ios:
+    needs: release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build iPhone app
+        run: |
+          mkdir -p "$RUNNER_TEMP/app/www" && cp index.html "$RUNNER_TEMP/app/www/"
+          cd "$RUNNER_TEMP/app"
+          npm init -y > /dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          npx cap init "$APP_NAME" "$APP_ID" --web-dir www
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('capacitor.config.json'));c.ios=Object.assign({},c.ios,{contentInset:'always'});fs.writeFileSync('capacitor.config.json',JSON.stringify(c,null,2))"
+          npx cap add ios
+          mkdir -p assets && cp "$GITHUB_WORKSPACE/assets/icon.png" assets/logo.png
+          npm i -D @capacitor/assets@3
+          npx capacitor-assets generate --ios --iconBackgroundColor '#0c1012' --iconBackgroundColorDark '#0c1012' --splashBackgroundColor '#0c1012' --splashBackgroundColorDark '#0c1012'
+          sed -i '' "s/MARKETING_VERSION = 1.0;/MARKETING_VERSION = ${TAG#v};/g" ios/App/App.xcodeproj/project.pbxproj
+          npx cap sync ios
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath out CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir Payload && cp -R out/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/$APP_FILE.ipa" Payload
+      - run: gh release upload "$TAG" "$APP_FILE.ipa" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
