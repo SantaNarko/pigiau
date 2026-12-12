@@ -49,6 +49,20 @@
   .bar-row.win .bp{color:var(--accent);font-weight:700}
   .bar-row .miss{color:var(--warn);font-size:11px}
   .empty-sum{color:var(--muted);font-size:14px;line-height:1.5}
+  .sum-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .sum-actions button{flex:1;min-width:120px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:rgba(47,210,122,.10);color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
+  .sum-actions button.sec{background:transparent;color:var(--txt)}
+  .budget{margin-top:10px;font-size:12.5px;color:var(--muted)} .budget .bt{height:6px;border-radius:6px;background:var(--border);overflow:hidden;margin-top:5px}
+  .budget .bf{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))} .budget.over{color:#ff6b6b} .budget.over .bf{background:#ff6b6b}
+  .trend{font-size:11px;font-weight:700;padding:1px 5px;border-radius:6px} .trend.up{color:#ff6b6b;background:rgba(255,107,107,.12)} .trend.down{color:var(--accent);background:rgba(47,210,122,.12)}
+  .hist{font-size:11.5px;color:var(--muted);margin:6px 2px 0;line-height:1.5}
+  .shop-store{display:flex;align-items:center;gap:8px;font-weight:800;margin:14px 2px 6px}
+  .shop-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--border);margin-bottom:6px;cursor:pointer}
+  .shop-item .ck{width:22px;height:22px;border-radius:7px;border:2px solid var(--muted);display:grid;place-items:center;flex:none;font-size:14px;color:#fff}
+  .shop-item.done .ck{background:var(--accent);border-color:var(--accent)} .shop-item.done .sn{text-decoration:line-through;color:var(--muted)}
+  .shop-item .sn{flex:1} .shop-item .sp{font-variant-numeric:tabular-nums;color:var(--muted)}
+  .shop-prog{height:8px;border-radius:8px;background:var(--border);overflow:hidden;margin:4px 0 2px} .shop-prog div{height:100%;background:var(--accent);transition:width .25s}
+  .row input.num{width:110px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--txt);font:inherit;text-align:right}
   .split{margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;color:var(--muted);line-height:1.5}
   .split b{color:var(--txt)} .split .sv{color:var(--accent);font-weight:700}
   .split ul{list-style:none;margin-top:6px;display:flex;flex-direction:column;gap:3px}
@@ -173,6 +187,16 @@
     <div class="hint" data-i18n="storesHint"></div>
   </div>
 
+  <!-- SHOPPING SHEET -->
+  <div class="sheet" id="shopSheet">
+    <div class="grab"></div>
+    <h3 data-i18n="shopping"></h3>
+    <div class="hint" id="shopInfo" style="margin-top:0"></div>
+    <div class="shop-prog"><div id="shopProg"></div></div>
+    <div id="shopList"></div>
+    <button class="btn-line" id="shopDone" data-i18n="shopDone"></button>
+  </div>
+
   <!-- SETTINGS SHEET -->
   <div class="sheet" id="settingsSheet">
     <div class="grab"></div>
@@ -181,6 +205,9 @@
       <div class="seg" id="themeSeg"><button data-t="dark" class="on" data-i18n="dark"></button><button data-t="light" data-i18n="light"></button></div></div>
     <div class="row"><div data-i18n="language"></div>
       <div class="seg" id="langSeg"><button data-l="en">EN</button><button data-l="lt">LT</button></div></div>
+    <div class="row"><div data-i18n="budget"></div><input class="num" id="budgetInput" inputmode="decimal" placeholder="—"></div>
+    <button class="btn-line" id="exportData" data-i18n="exportData"></button>
+    <button class="btn-line" id="importData" data-i18n="importData"></button>
     <button class="btn-line" id="clearBasket" data-i18n="clearBasket"></button>
     <button class="btn-line danger" id="resetAll" data-i18n="resetAll"></button>
     <div class="hint" data-i18n="settingsHint"></div>
@@ -208,6 +235,11 @@ const I18N = {
     photoFail:'Could not save the photo',
     splitTitle:(v,n)=>'Or buy each item where it is cheapest: <b>'+v+'</b> across '+n+' store'+(n===1?'':'s'),
     splitSave:v=>'another <span class="sv">'+v+'</span> cheaper',
+    shopping:'Shopping list', startShopping:'🛍️ Go shopping', share:'Share list', shopDone:'Done shopping – empty the basket',
+    shopInfo:(d,n)=>d+' of '+n+' in the cart · tap an item when you put it in', copied:'Copied – paste it anywhere',
+    budget:'Budget for one shop (€)', budgetLeft:(v,b)=>v+' left of '+b, budgetOver:(v,b)=>v+' over your budget of '+b,
+    exportData:'Save a backup (file)', importData:'Restore from a backup…', imported:'Backup restored', badFile:'This is not a Pigiau backup',
+    priceUp:'more expensive', priceDown:'cheaper', history:'Price changes', listFor:'Shopping list',
   },
   lt: {
     stores:'Parduotuvės', settings:'Nustatymai', products:'Prekės', search:'Ieškoti prekės…', addProduct:'Pridėti prekę (pvz. Pienas 1 l)…',
@@ -225,6 +257,11 @@ const I18N = {
     photoFail:'Nepavyko išsaugoti nuotraukos',
     splitTitle:(v,n)=>'Arba pirk kiekvieną prekę ten, kur pigiausia: <b>'+v+'</b> '+n+' parduotuvėse',
     splitSave:v=>'dar <span class="sv">'+v+'</span> pigiau',
+    shopping:'Pirkinių sąrašas', startShopping:'🛍️ Eiti apsipirkti', share:'Dalintis sąrašu', shopDone:'Apsipirkau – išvalyti krepšelį',
+    shopInfo:(d,n)=>d+' iš '+n+' vežimėlyje · bakstelk prekę, kai įsidėsi', copied:'Nukopijuota – gali įklijuoti bet kur',
+    budget:'Biudžetas vienam apsipirkimui (€)', budgetLeft:(v,b)=>'liko '+v+' iš '+b, budgetOver:(v,b)=>v+' viršijai biudžetą ('+b+')',
+    exportData:'Išsaugoti atsarginę kopiją (failas)', importData:'Atkurti iš atsarginės kopijos…', imported:'Kopija atkurta', badFile:'Tai ne Pigiau kopija',
+    priceUp:'pabrango', priceDown:'atpigo', history:'Kainų pokyčiai', listFor:'Pirkinių sąrašas',
   }
 };
 const t=k=>I18N[lang][k];
@@ -302,9 +339,11 @@ let stores = JSON.parse(localStorage.getItem(LS+'stores')||'null') || DEFAULT_ST
 let products = JSON.parse(localStorage.getItem(LS+'products')||'null') || defaultProducts();
 let theme = localStorage.getItem(LS+'theme')||'dark';
 let openId=null; let search=''; let catFilter='all';
+let budget = parseFloat(localStorage.getItem(LS+'budget')||'')||0;
+let checked = new Set(JSON.parse(localStorage.getItem(LS+'checked')||'[]'));
 
 const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
-const save=()=>{ localStorage.setItem(LS+'stores',JSON.stringify(stores)); localStorage.setItem(LS+'products',JSON.stringify(products)); localStorage.setItem(LS+'theme',theme); localStorage.setItem(LS+'lang',lang); };
+const save=()=>{ localStorage.setItem(LS+'budget',budget?String(budget):''); localStorage.setItem(LS+'checked',JSON.stringify([...checked])); localStorage.setItem(LS+'stores',JSON.stringify(stores)); localStorage.setItem(LS+'products',JSON.stringify(products)); localStorage.setItem(LS+'theme',theme); localStorage.setItem(LS+'lang',lang); };
 const eur=n=> (n==null?'—':(lang==='lt'?n.toFixed(2).replace('.',','):n.toFixed(2))+' €');
 const activeStores=()=>stores.filter(s=>s.on);
 const storeById=id=>stores.find(s=>s.id===id);
@@ -377,7 +416,98 @@ function renderSummary(){
         <span class="bn"><span class="dot" style="background:${t.store.color}"></span>${t.store.name}</span>
         <span class="bar-track"><span class="bar-fill" style="width:${Math.round(t.total/max*100)}%"></span></span>
         <span class="bp">${eur(t.total)}${t.miss?` <span class="miss">+${t.miss}?</span>`:''}</span>
-      </div>`).join('')}</div>${splitHtml(basket,win)}`;
+      </div>`).join('')}</div>${budgetHtml(win.total)}${splitHtml(basket,win)}
+    <div class="sum-actions"><button id="goShop">${t('startShopping')}</button><button class="sec" id="shareList">${t('share')}</button></div>`;
+  $('#goShop').onclick=openShopping;
+  $('#shareList').onclick=shareList;
+}
+function budgetHtml(total){
+  if(!budget) return '';
+  const over=total>budget;
+  return `<div class="budget ${over?'over':''}">${over?t('budgetOver')(eur(total-budget),eur(budget)):t('budgetLeft')(eur(budget-total),eur(budget))}
+    <div class="bt"><div class="bf" style="width:${Math.min(100,Math.round(total/budget*100))}%"></div></div></div>`;
+}
+
+// ---- shopping mode: the basket grouped by the store where each item is cheapest
+function shopPlan(){
+  const basket=products.filter(p=>p.qty>0);
+  const totals=storeTotals().slice().sort((a,b)=>a.total-b.total);
+  const win=totals[0];
+  // one store if splitting does not save at least 30 cents, otherwise the cheapest store for each item
+  let split=false, tot=0;
+  for(const p of basket){ const b=bestFor(p); if(!b){ split=false; tot=Infinity; break; } tot+=b.v*p.qty; }
+  if(win && !win.miss && isFinite(tot) && win.total-tot>=0.30) split=true;
+  const groups={};
+  for(const p of basket){
+    const sid = split ? (bestFor(p)||{}).id : (win?win.store.id:null);
+    const key = sid || '?';
+    (groups[key]=groups[key]||[]).push(p);
+  }
+  return {basket,groups};
+}
+function openShopping(){ renderShopping(); openSheet($('#shopSheet')); }
+function renderShopping(){
+  const {basket,groups}=shopPlan();
+  const done=basket.filter(p=>checked.has(p.id)).length;
+  $('#shopInfo').textContent=t('shopInfo')(done,basket.length);
+  $('#shopProg').style.width=(basket.length?Math.round(done/basket.length*100):0)+'%';
+  const l=$('#shopList'); l.innerHTML='';
+  for(const [sid,items] of Object.entries(groups)){
+    const st=storeById(sid);
+    const sum=items.reduce((a,p)=>a+((st&&typeof p.prices[sid]==='number')?p.prices[sid]*p.qty:0),0);
+    const h=document.createElement('div'); h.className='shop-store';
+    h.innerHTML=st?`<span class="dot" style="background:${st.color}"></span>${escapeHtml(st.name)} <span style="margin-left:auto;color:var(--accent)">${eur(sum)}</span>`:'?';
+    l.appendChild(h);
+    for(const p of items){
+      const d=document.createElement('div'); d.className='shop-item'+(checked.has(p.id)?' done':'');
+      const price=st&&typeof p.prices[sid]==='number'?eur(p.prices[sid]*p.qty):'';
+      d.innerHTML=`<span class="ck">${checked.has(p.id)?'✓':''}</span><span class="sn">${escapeHtml(p.name)}${p.qty>1?' ×'+p.qty:''}</span><span class="sp">${price}</span>`;
+      d.onclick=()=>{ checked.has(p.id)?checked.delete(p.id):checked.add(p.id); save(); renderShopping(); };
+      l.appendChild(d);
+    }
+  }
+}
+$('#shopDone') && ($('#shopDone').onclick=()=>{ products.forEach(p=>p.qty=0); checked.clear(); save(); renderAll(); closeSheets(); });
+
+// ---- share the list as text
+function listText(){
+  const {groups}=shopPlan();
+  const lines=['🛒 '+t('listFor')];
+  for(const [sid,items] of Object.entries(groups)){
+    const st=storeById(sid); lines.push('', (st?st.name:'?')+':');
+    for(const p of items) lines.push('• '+p.name+(p.qty>1?' ×'+p.qty:'')+(st&&typeof p.prices[sid]==='number'?' – '+eur(p.prices[sid]*p.qty):''));
+  }
+  return lines.join('\n');
+}
+async function shareList(){
+  const text=listText();
+  try{ if(navigator.share){ await navigator.share({title:t('listFor'),text}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
+  try{ await navigator.clipboard.writeText(text); }catch(e){ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast(t('copied'));
+}
+function toast(msg){ let el=$('#toast'); if(!el){ el=document.createElement('div'); el.id='toast'; el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--border);padding:10px 16px;border-radius:14px;font-weight:600;z-index:99;backdrop-filter:blur(12px)'; document.body.appendChild(el); }
+  el.textContent=msg; el.style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(()=>el.style.display='none',2400); }
+
+// ---- price history: remember the old price when it changes
+function priceChanged(p,sid,oldV,newV){
+  if(typeof oldV!=='number'||typeof newV!=='number'||oldV===newV) return;
+  p.hist=p.hist||{}; const h=p.hist[sid]=p.hist[sid]||[];
+  h.push({d:new Date().toISOString().slice(0,10),from:oldV,to:newV});
+  if(h.length>8) h.splice(0,h.length-8);
+}
+function lastChange(p,sid){ const h=p.hist&&p.hist[sid]; return h&&h.length?h[h.length-1]:null; }
+function trendHtml(p,sid){
+  const c=lastChange(p,sid); if(!c) return '';
+  const diff=c.to-c.from, up=diff>0;
+  return `<span class="trend ${up?'up':'down'}" title="${up?t('priceUp'):t('priceDown')} ${c.d}">${up?'↑':'↓'}${eur(Math.abs(diff)).replace(' €','')}</span>`;
+}
+function historyHtml(p){
+  if(!p.hist) return '';
+  const rows=[];
+  for(const [sid,h] of Object.entries(p.hist)){ const st=storeById(sid); if(!st) continue; for(const c of h) rows.push({st,c}); }
+  if(!rows.length) return '';
+  rows.sort((a,b)=>a.c.d<b.c.d?1:-1);
+  return `<div class="hist"><b>${t('history')}:</b> ${rows.slice(0,5).map(r=>`${escapeHtml(r.st.name)} ${eur(r.c.from)} → ${eur(r.c.to)} (${r.c.d})`).join(' · ')}</div>`;
 }
 
 // Buy each item in the store where it is cheapest
@@ -407,7 +537,7 @@ function renderProducts(){
         <div class="pavatar">${p.photo?`<img src="${p.photo}"><span class="rmphoto">✕</span>`:iconFor(p)}</div>
         <div class="pinfo">
           <div class="pn">${escapeHtml(p.name)}</div>
-          <div class="pbest">${best?`${t('cheapest')} <b>${storeById(best.id).name} ${eur(best.v)}</b>`:`<span class="noprice">${t('noPrices')}</span>`}</div>
+          <div class="pbest">${best?`${t('cheapest')} <b>${storeById(best.id).name} ${eur(best.v)}</b> ${trendHtml(p,best.id)}`:`<span class="noprice">${t('noPrices')}</span>`}</div>
         </div>
         <div class="qty">
           <button class="minus" ${p.qty<=0?'disabled':''}>−</button>
@@ -423,6 +553,7 @@ function renderProducts(){
             <input class="price" data-s="${s.id}" inputmode="decimal" value="${typeof p.prices[s.id]==='number'?p.prices[s.id].toFixed(2).replace('.',','):''}" placeholder="—">
             <span class="eu">€</span>
           </div>`).join('')}</div>
+        ${historyHtml(p)}
         <button class="photo-btn">📷 ${p.photo?t('changePhoto'):t('addPhoto')}</button>
         <div class="ed-actions">
           <button class="done">${t('ok')}</button>
@@ -437,7 +568,8 @@ function renderProducts(){
     el.querySelector('.recat').onchange=e=>{ p.cat=e.target.value.trim()||'Kita'; save(); renderProducts(); };
     el.querySelectorAll('.price').forEach(inp=>{
       inp.onchange=e=>{ const raw=e.target.value.replace(',','.').trim(); const v=parseFloat(raw);
-        if(raw===''||isNaN(v)) delete p.prices[e.target.dataset.s]; else p.prices[e.target.dataset.s]=Math.round(v*100)/100;
+        const sid=e.target.dataset.s, oldV=p.prices[sid];
+        if(raw===''||isNaN(v)) delete p.prices[sid]; else { p.prices[sid]=Math.round(v*100)/100; priceChanged(p,sid,oldV,p.prices[sid]); }
         save(); renderSummary(); // refresh best badge live
         const b=bestFor(p); el.querySelector('.pbest').innerHTML=b?`${t('cheapest')} <b>${storeById(b.id).name} ${eur(b.v)}</b>`:`<span class="noprice">${t('noPrices')}</span>`;
         el.querySelectorAll('.ed-cell').forEach((c2,ix)=>c2.classList.toggle('best', b&&act[ix].id===b.id));
@@ -503,9 +635,23 @@ function openSheet(el){ $('#sheetBack').classList.add('show'); el.classList.add(
 function closeSheets(){ $('#sheetBack').classList.remove('show'); $$('.sheet').forEach(s=>s.classList.remove('show')); }
 $('#sheetBack').onclick=closeSheets;
 $('#openStores').onclick=()=>{ renderStores(); openSheet($('#storesSheet')); };
-$('#openSettings').onclick=()=>{ $$('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===theme)); openSheet($('#settingsSheet')); };
+$('#openSettings').onclick=()=>{ $('#budgetInput').value=budget?String(budget).replace('.',lang==='lt'?',':'.'):''; $$('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===theme)); openSheet($('#settingsSheet')); };
 $('#themeSeg').onclick=e=>{ const b=e.target.closest('button'); if(!b)return; theme=b.dataset.t; document.body.dataset.theme=theme; save(); $$('#themeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.t===theme)); };
-$('#clearBasket').onclick=()=>{ products.forEach(p=>p.qty=0); save(); renderAll(); closeSheets(); };
+$('#clearBasket').onclick=()=>{ products.forEach(p=>p.qty=0); checked.clear(); save(); renderAll(); closeSheets(); };
+$('#budgetInput').onchange=e=>{ const v=parseFloat(e.target.value.replace(',','.')); budget=isNaN(v)||v<=0?0:Math.round(v*100)/100; e.target.value=budget?String(budget).replace('.',lang==='lt'?',':'.'):''; save(); renderSummary(); };
+$('#exportData').onclick=()=>{
+  const data=JSON.stringify({app:'pigiau',version:2,date:new Date().toISOString(),stores,products,budget},null,1);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+  a.download='pigiau-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove();
+};
+$('#importData').onclick=()=>{
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='application/json,.json';
+  inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; if(!f) return;
+    try{ const d=JSON.parse(await f.text()); if(d.app!=='pigiau'||!Array.isArray(d.products)||!Array.isArray(d.stores)) throw 0;
+      stores=d.stores; products=d.products; budget=+d.budget||0; checked.clear(); save(); renderAll(); closeSheets(); toast(t('imported'));
+    }catch(e){ toast(t('badFile')); } };
+  inp.click();
+};
 $('#resetAll').onclick=()=>{ localStorage.removeItem(LS+'products'); localStorage.removeItem(LS+'stores');
   stores=DEFAULT_STORES.map(s=>({...s})); products=defaultProducts();
   openId=null; save(); renderAll(); closeSheets(); };

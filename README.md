@@ -28,6 +28,14 @@ The app is in **English**, or in **Lithuanian** if your device language is Lithu
 4. Tap a product to **enter or fix its prices** for each store, rename it, change its category or add a photo.
 5. 🏬 **Stores:** turn stores on or off, or add your own.
 
+## New in 1.1
+
+- 🛍️ **Shopping mode**: your basket as a list for each store, tick items off as you put them in the cart.
+- **Share the list** with family (or copy it) in one tap.
+- **Price history**: when you change a price, Pigiau remembers the old one and shows ↑ / ↓ next to it.
+- **Budget**: set how much you want to spend; the summary shows what is left or how much you are over.
+- **Backup**: save all products and prices to a file and restore them on another device.
+
 ## Good to know
 
 - **You enter the prices yourself.** The app does not download prices from the stores. The example prices that come with it are only a guide.
