@@ -11,7 +11,23 @@ import vm from 'node:vm';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const OUT = process.env.PIGIAU_OUT || path.join(ROOT, 'data');
 const KEY = process.env.GEMINI_API_KEY || '';
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+// Google retires older models for new keys: ask which models this key may use and pick the best "flash" one.
+const PREFER = [/^gemini-3\.5-flash$/, /^gemini-3\.5-flash-lite$/, /^gemini-3[\d.]*-flash$/, /^gemini-flash-latest$/, /^gemini-[\d.]+-flash$/, /^gemini-flash-lite-latest$/, /^gemini-[\d.]+-flash-lite$/, /flash/];
+const FALLBACK = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash'];
+let MODEL = process.env.GEMINI_MODEL || '';
+let MODELS = null;
+async function models() {
+  if (MODELS) return MODELS;
+  let names = [];
+  try {
+    const r = await fetchFn('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': KEY } });
+    if (r.ok) { const j = await r.json(); names = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent')).map((m) => m.name.replace(/^models\//, '')); }
+  } catch (_) {}
+  const ranked = [];
+  for (const re of PREFER) for (const n of names.filter((x) => re.test(x) && !/preview|exp|tts|image|audio|live|embed/.test(x)).sort().reverse()) if (!ranked.includes(n)) ranked.push(n);
+  MODELS = [MODEL, ...ranked, ...FALLBACK].filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 6);
+  return MODELS;
+}
 const fetchFn = globalThis.__mockFetch || fetch;
 
 export const STORES = {
@@ -87,10 +103,17 @@ async function askGemini(store, products) {
     tools: [{ google_search: {} }],
     generationConfig: { temperature: 0 },
   };
-  const r = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY }, body: JSON.stringify(body),
-  });
-  if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  let r, lastErr = '';
+  for (const m of await models()) {
+    r = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY }, body: JSON.stringify(body),
+    });
+    if (r.ok) { MODEL = m; MODELS = [m, ...MODELS.filter((x) => x !== m)]; break; }
+    lastErr = (await r.text()).slice(0, 200);
+    if (r.status === 404 || /no longer available|not found|not supported|update your code/i.test(lastErr)) { MODELS = MODELS.filter((x) => x !== m); r = null; continue; }
+    throw new Error(`Gemini ${r.status}: ${lastErr}`);
+  }
+  if (!r) throw new Error('No Gemini model available: ' + lastErr);
   const j = await r.json();
   const c = (j.candidates || [])[0] || {};
   const text = ((c.content || {}).parts || []).map((p) => p.text || '').join('');

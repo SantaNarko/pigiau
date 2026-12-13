@@ -3,6 +3,7 @@ process.env.GEMINI_API_KEY = 'test';
 process.env.PIGIAU_OUT = '' + (process.env.RUNNER_TEMP || "/tmp") + '/pigiau-test';
 let call = 0;
 globalThis.__mockFetch = async (url, opts) => {
+  if (url.includes('/models?')) return { ok: false, status: 404, json: async () => ({}), text: async () => '' };
   call++;
   const body = JSON.parse(opts.body);
   assert(body.tools[0].google_search, 'uses Google Search');
