@@ -94,6 +94,13 @@
   .ed-cell .en{flex:1;display:flex;align-items:center;gap:6px;font-size:13px;overflow:hidden;white-space:nowrap}
   .ed-cell input{width:62px;background:none;border:none;text-align:right;font-size:15px;font-weight:600;outline:none;font-variant-numeric:tabular-nums}
   .ed-cell .eu{color:var(--muted);font-size:13px}
+  .ed-cell{position:relative}
+  .ed-cell .auto{position:absolute;top:-8px;right:8px;line-height:1.4;font-size:10px;font-weight:700;color:#7fb2ff;background:rgba(80,140,255,.15);border-radius:6px;padding:1px 5px;text-decoration:none}
+  .ed-cell .auto.offer{color:#ffb44f;background:rgba(255,160,40,.15)}
+  .watch-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:10px;margin-top:10px;border-radius:11px;background:var(--bg2);border:1px solid var(--border);font-size:13px;font-weight:600;color:var(--muted)}
+  .watch-btn.on{color:#ffb44f;border-color:#ffb44f66}
+  .autorow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .autostat{font-size:12px;color:var(--muted);margin:-4px 0 10px}
   .ed-cell.best{border-color:var(--accent)}
   .ed-actions{display:flex;gap:8px;margin-top:12px}
   .ed-actions button{flex:1;padding:10px;border-radius:11px;font-size:13px;font-weight:600;background:var(--bg2);border:1px solid var(--border)}
@@ -206,6 +213,9 @@
     <div class="row"><div data-i18n="language"></div>
       <div class="seg" id="langSeg"><button data-l="en">EN</button><button data-l="lt">LT</button></div></div>
     <div class="row"><div data-i18n="budget"></div><input class="num" id="budgetInput" inputmode="decimal" placeholder="—"></div>
+    <div class="row autorow"><div data-i18n="autoPrices"></div><div class="seg" id="autoSeg"><button data-a="1" data-i18n="on"></button><button data-a="0" data-i18n="off"></button></div></div>
+    <div class="autostat" id="autoStat"></div>
+    <button class="btn-line" id="autoRefresh" data-i18n="autoRefresh"></button>
     <button class="btn-line" id="exportData" data-i18n="exportData"></button>
     <button class="btn-line" id="importData" data-i18n="importData"></button>
     <button class="btn-line" id="clearBasket" data-i18n="clearBasket"></button>
@@ -223,7 +233,8 @@ const I18N = {
     stores:'Stores', settings:'Settings', products:'Products', search:'Search products…', addProduct:'Add a product (e.g. Milk 1 l)…',
     addStore:'Add a store…', storesHint:'Turn on only the stores where you shop — the comparison uses only the ones that are on.',
     theme:'Theme', dark:'Dark', light:'Light', language:'Language', clearBasket:'Empty the basket', resetAll:'Reset everything (products and prices)',
-    settingsHint:'You enter the prices yourself — the app does not take them from the stores. Everything is saved on your device.',
+    settingsHint:'Automatic prices are looked up every hour by Gemini with Google Search and may be missing or slightly out of date – always check the price in the store. A price you type yourself is always kept. Everything is saved on your device.',
+    autoPrices:'Automatic prices', on:'On', off:'Off', autoRefresh:'Check prices now', autoNever:'No automatic prices yet.', autoStat:(t,n)=>`Updated ${t} · ${n} prices from the stores`, autoBadge:'auto', autoTitle:(d)=>`Found automatically ${d} – open the source`, offer:'offer', watchOn:'🔔 You will be told when it gets cheaper', watchOff:'🔔 Tell me when it gets cheaper', cheaper:(n,s,p)=>`${n} got cheaper at ${s}: ${p}`, autoNew:(n)=>`${n} prices updated`,
     footHint:'Tap a product to enter or fix its prices. The example prices are only a guide.',
     all:'All', other:'Other', nothingFound:'Nothing found.', inBasket:n=>n+' in basket',
     turnOnStore:'Turn on at least one store (🏬).',
@@ -245,7 +256,8 @@ const I18N = {
     stores:'Parduotuvės', settings:'Nustatymai', products:'Prekės', search:'Ieškoti prekės…', addProduct:'Pridėti prekę (pvz. Pienas 1 l)…',
     addStore:'Pridėti parduotuvę…', storesHint:'Įjunk tik tas parduotuves, kuriose apsiperki — palyginimas skaičiuojamas tik iš įjungtų.',
     theme:'Tema', dark:'Tamsi', light:'Šviesi', language:'Kalba', clearBasket:'Išvalyti krepšelį', resetAll:'Atstatyti viską (prekes ir kainas)',
-    settingsHint:'Kainas įvedi pats — programa jų neima iš parduotuvių. Viskas saugoma tavo įrenginyje.',
+    settingsHint:'Automatines kainas kas valandą randa Gemini su Google paieška – jų gali trūkti arba jos gali šiek tiek vėluoti, todėl parduotuvėje visada pasitikrink. Kaina, kurią įvedi pats, visada lieka. Viskas saugoma tavo įrenginyje.',
+    autoPrices:'Automatinės kainos', on:'Įjungta', off:'Išjungta', autoRefresh:'Tikrinti kainas dabar', autoNever:'Automatinių kainų dar nėra.', autoStat:(t,n)=>`Atnaujinta ${t} · ${n} kainų iš parduotuvių`, autoBadge:'auto', autoTitle:(d)=>`Rasta automatiškai ${d} – atidaryti šaltinį`, offer:'akcija', watchOn:'🔔 Pranešiu, kai atpigs', watchOff:'🔔 Pranešti, kai atpigs', cheaper:(n,s,p)=>`${n} atpigo ${s}: ${p}`, autoNew:(n)=>`Atnaujinta kainų: ${n}`,
     footHint:'Kainas įvedi ar pakoreguoji pats — bakstelk prekę. Pavyzdinės kainos tik orientacinės.',
     all:'Visos', other:'Kita', nothingFound:'Nieko nerasta.', inBasket:n=>n+' krepšelyje',
     turnOnStore:'Įjunk bent vieną parduotuvę (🏬).',
@@ -278,7 +290,8 @@ function nameEn(n){
   let out=n; for(const k of keys){ if(n.startsWith(k)){ out=NAME_EN[k]+n.slice(k.length); break; } }
   return out.replace(/(\d),(\d)/g,'$1.$2').replace(/ vnt\b/,' pcs');
 }
-const defaultProducts=()=>DEFAULT_PRODUCTS.map((p,i)=>({id:'p'+i,name:lang==='en'?nameEn(p[0]):p[0],cat:p[1],qty:0,prices:{...p[2]}}));
+const keyOf=n=>n.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const defaultProducts=()=>DEFAULT_PRODUCTS.map((p,i)=>({id:'p'+i,key:keyOf(p[0]),name:lang==='en'?nameEn(p[0]):p[0],cat:p[1],qty:0,prices:{...p[2]}}));
 const DEFAULT_STORES=[
   {id:'lidl',name:'Lidl',color:'#2b6be0',on:true},
   {id:'maxima',name:'Maxima',color:'#e04a2b',on:true},
@@ -551,8 +564,9 @@ function renderProducts(){
           <div class="ed-cell ${best&&best.id===s.id?'best':''}">
             <span class="en"><span class="dot" style="background:${s.color}"></span>${s.name}</span>
             <input class="price" data-s="${s.id}" inputmode="decimal" value="${typeof p.prices[s.id]==='number'?p.prices[s.id].toFixed(2).replace('.',','):''}" placeholder="—">
-            <span class="eu">€</span>
+            <span class="eu">€</span>${p.auto&&p.auto[s.id]&&!(p.manual&&p.manual[s.id])?`<a class="auto${p.auto[s.id].offer?' offer':''}" href="${escapeAttr(p.auto[s.id].url)}" target="_blank" rel="noopener" title="${escapeAttr(t('autoTitle')(new Date(p.auto[s.id].at).toLocaleString(lang==='lt'?'lt-LT':'en-GB')))}">${p.auto[s.id].offer?t('offer'):t('autoBadge')}</a>`:''}
           </div>`).join('')}</div>
+        <button class="watch-btn${p.watch?' on':''}">${p.watch?t('watchOn'):t('watchOff')}</button>
         ${historyHtml(p)}
         <button class="photo-btn">📷 ${p.photo?t('changePhoto'):t('addPhoto')}</button>
         <div class="ed-actions">
@@ -569,13 +583,14 @@ function renderProducts(){
     el.querySelectorAll('.price').forEach(inp=>{
       inp.onchange=e=>{ const raw=e.target.value.replace(',','.').trim(); const v=parseFloat(raw);
         const sid=e.target.dataset.s, oldV=p.prices[sid];
-        if(raw===''||isNaN(v)) delete p.prices[sid]; else { p.prices[sid]=Math.round(v*100)/100; priceChanged(p,sid,oldV,p.prices[sid]); }
+        p.manual=p.manual||{}; if(raw===''||isNaN(v)){ delete p.prices[sid]; delete p.manual[sid]; } else { p.prices[sid]=Math.round(v*100)/100; p.manual[sid]=true; priceChanged(p,sid,oldV,p.prices[sid]); }
         save(); renderSummary(); // refresh best badge live
         const b=bestFor(p); el.querySelector('.pbest').innerHTML=b?`${t('cheapest')} <b>${storeById(b.id).name} ${eur(b.v)}</b>`:`<span class="noprice">${t('noPrices')}</span>`;
         el.querySelectorAll('.ed-cell').forEach((c2,ix)=>c2.classList.toggle('best', b&&act[ix].id===b.id));
       };
     });
     el.querySelector('.done').onclick=()=>{ openId=null; renderProducts(); };
+    el.querySelector('.watch-btn').onclick=()=>{ p.watch=!p.watch; if(p.watch&&window.Notification&&Notification.permission==='default') Notification.requestPermission(); save(); renderProducts(); };
     const pb=el.querySelector('.photo-btn'); if(pb) pb.onclick=()=>pickPhoto(p);
     const rmp=el.querySelector('.rmphoto'); if(rmp) rmp.onclick=(ev)=>{ ev.stopPropagation(); delete p.photo; save(); renderProducts(); };
     el.querySelector('.del').onclick=()=>{ products=products.filter(x=>x.id!==p.id); openId=null; save(); renderAll(); };
@@ -660,9 +675,50 @@ $('#langSeg').onclick=e=>{ const b=e.target.closest('button'); if(!b)return; lan
 applyLang();
 document.body.dataset.theme=theme;
 renderAll();
+// ---- automatic prices (Gemini looks them up every hour on GitHub) ----
+const AUTO_URL='https://raw.githubusercontent.com/SantaNarko/pigiau/data/prices.json';
+let autoOn=localStorage.getItem(LS+'auto')!=='0', autoInfo=JSON.parse(localStorage.getItem(LS+'autoInfo')||'null');
+function productKey(p){
+  if(p.key) return p.key;
+  const d=DEFAULT_PRODUCTS.find(x=>x[0]===p.name||nameEn(x[0])===p.name);
+  return d?keyOf(d[0]):keyOf(p.name);
+}
+function notifyCheaper(msg){ toast(msg); try{ if(window.Notification&&Notification.permission==='granted') new Notification('Pigiau',{body:msg,icon:'assets/icon.png'}); }catch(_){} }
+function renderAutoStat(){
+  const el=$('#autoStat'); if(!el) return;
+  $$('#autoSeg button').forEach(b=>b.classList.toggle('on',(b.dataset.a==='1')===autoOn));
+  el.textContent=autoInfo?t('autoStat')(new Date(autoInfo.updated).toLocaleString(lang==='lt'?'lt-LT':'en-GB',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}),autoInfo.count):t('autoNever');
+}
+async function loadAutoPrices(manual){
+  if(!autoOn) return;
+  let d; try{ const r=await fetch(AUTO_URL+'?t='+Math.floor(Date.now()/600000),{cache:'no-store'}); if(!r.ok) throw 0; d=await r.json(); }catch(_){ if(manual) toast(t('autoNever')); return; }
+  if(!d||d.app!=='pigiau'||!d.prices) return;
+  let changed=0, count=0; const cheaper=[];
+  for(const p of products){
+    const ap=d.prices[productKey(p)]; if(!ap) continue;
+    for(const [sid,v] of Object.entries(ap)){
+      if(!storeById(sid)||typeof v.price!=='number') continue;
+      count++;
+      p.auto=p.auto||{}; p.auto[sid]={url:v.url,at:v.at,offer:v.offer};
+      if(p.manual&&p.manual[sid]) continue; // your own price wins
+      const old=p.prices[sid];
+      if(old!==v.price){ p.prices[sid]=v.price; priceChanged(p,sid,old,v.price); changed++;
+        if(p.watch&&typeof old==='number'&&v.price<old) cheaper.push(t('cheaper')(p.name,storeById(sid).name,eur(v.price))); }
+    }
+  }
+  autoInfo={updated:d.updated,count}; localStorage.setItem(LS+'autoInfo',JSON.stringify(autoInfo));
+  save(); renderAll(); renderAutoStat();
+  cheaper.slice(0,3).forEach((m,i)=>setTimeout(()=>notifyCheaper(m),i*2800));
+  if(manual) toast(t('autoNew')(changed));
+}
+$$('#autoSeg button').forEach(b=>b.onclick=()=>{ autoOn=b.dataset.a==='1'; localStorage.setItem(LS+'auto',autoOn?'1':'0'); renderAutoStat(); if(autoOn) loadAutoPrices(true); });
+$('#autoRefresh').onclick=()=>loadAutoPrices(true);
+const _openSet=$('#openSettings').onclick; $('#openSettings').onclick=()=>{ _openSet(); renderAutoStat(); };
+setInterval(()=>loadAutoPrices(false),60*60*1000);
+setTimeout(()=>loadAutoPrices(false),1500);
 </script>
 <!-- update-check -->
-<script>window.UPDATE_CHECK = { repo: 'SantaNarko/pigiau', version: '1.1.1', name: 'Pigiau', file: 'Pigiau.html' };</script>
+<script>window.UPDATE_CHECK = { repo: 'SantaNarko/pigiau', version: '1.2.0', name: 'Pigiau', file: 'Pigiau.html' };</script>
 <script>
 /* Update check for SantaNarko's web apps (one file, no libraries).
    Usage, before the end of the body: set window.UPDATE_CHECK = { repo, version, name, file }

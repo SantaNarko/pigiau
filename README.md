@@ -28,6 +28,20 @@ The app is in **English**, or in **Lithuanian** if your device language is Lithu
 4. Tap a product to **enter or fix its prices** for each store, rename it, change its category or add a photo.
 5. 🏬 **Stores:** turn stores on or off, or add your own.
 
+## New in 1.2 – automatic prices
+
+- **Prices update by themselves.** Every hour a GitHub job asks Google Gemini, with Google Search, for today's prices at Lidl, Maxima (Barbora), Rimi, IKI, Norfa and Aibė. The app picks them up when it opens and then every hour.
+- **Only prices with a source.** A price is kept only when it comes with a store page (or a page Google Search really found), it is a sensible amount for that product, and a very big jump is accepted only after it is seen twice in a row. Tap the small **auto** or **offer** label next to a price to open the page it came from.
+- **Your own price always wins.** If you type a price yourself, the automatic one never replaces it. Clear the field to go back to automatic prices.
+- **🔔 Tell me when it gets cheaper.** Turn it on for any product and Pigiau shows a message (and a notification, if you allow it) when its price drops.
+- **Settings → Automatic prices** turns it on or off, shows when prices were last updated and has a *Check prices now* button.
+
+Automatic prices are a help, not a promise: some stores (for example Lidl and Norfa) have no online shop, so their prices can be missing or a little out of date. Always check the shelf.
+
+### Running it yourself (for a fork)
+
+Add a free Gemini API key from Google AI Studio as the repository secret `GEMINI_API_KEY` (Settings → Secrets and variables → Actions). The **Prices** workflow (`.github/workflows/prices.yml`) then runs every hour and writes `prices.json` to the `data` branch. Without the key it does nothing.
+
 ## New in 1.1
 
 - 🛍️ **Shopping mode**: your basket as a list for each store, tick items off as you put them in the cart.
@@ -38,7 +52,7 @@ The app is in **English**, or in **Lithuanian** if your device language is Lithu
 
 ## Good to know
 
-- **You enter the prices yourself.** The app does not download prices from the stores. The example prices that come with it are only a guide.
+- **Prices are a guide.** Automatic prices come from the web and can be missing or late; the example prices that come with the app are only a guide. You can always type your own.
 - Everything is saved **on your device only**. No account, no ads, no tracking.
 - Light and dark theme.
 
