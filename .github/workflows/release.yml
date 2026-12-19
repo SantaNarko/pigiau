@@ -17,7 +17,7 @@ permissions:
 env:
   TAG: ${{ inputs.tag }}
   APP_NAME: "Pigiau"
-  APP_ID: com.santanarko.pigiau
+  APP_ID: com.vakajank.pigiau
   APP_FILE: "Pigiau"
 
 jobs:
@@ -89,7 +89,7 @@ jobs:
               name: "pigiau", productName: "Pigiau", version: v, main: "main.js",
               author: "Vakaris Jonas Jankauskas", description: "Pigiau — grocery price comparison",
               build: {
-                appId: "com.santanarko.pigiau", productName: "Pigiau",
+                appId: "com.vakajank.pigiau", productName: "Pigiau",
                 icon: "icon.png",
                 files: ["main.js", "web/**/*", "icon.png", "package.json"],
                 win: { target: [{ target: "dir", arch: ["x64"] }, { target: "portable", arch: ["x64"] }] },
@@ -104,7 +104,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - name: Make the installer (Nova Setup)
         if: runner.os == 'Windows'
-        uses: SantaNarko/nova-setup@main
+        uses: Vakajank-cy/nova-setup@main
         with:
           name: Pigiau
           version: ${{ env.V }}
@@ -121,7 +121,7 @@ jobs:
           data: "%APPDATA%\\Pigiau"
       - name: Sign the Windows files (when SignPath is set up)
         if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: SantaNarko/nova-setup/sign@main
+        uses: Vakajank-cy/nova-setup/sign@main
         with:
           files: _desk/dist/*.exe
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}

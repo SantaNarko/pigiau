@@ -1,6 +1,6 @@
 name: Prices
 # Every hour Gemini (with Google Search) looks up today's prices and the result goes to the "data" branch,
-# where the app reads it: https://raw.githubusercontent.com/SantaNarko/pigiau/data/prices.json
+# where the app reads it: https://raw.githubusercontent.com/Vakajank-cy/pigiau/data/prices.json
 on:
   schedule:
     - cron: '17 * * * *'
